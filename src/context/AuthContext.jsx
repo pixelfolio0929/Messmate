@@ -274,6 +274,7 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     await dataService.signOut()
     localStorage.removeItem(ACTIVE_HOUSEHOLD_KEY)
+    sessionStorage.removeItem('messmate_pending_invite')
     setSession(null)
     setHouseholds([])
     setActiveHouseholdId(null)

@@ -64,7 +64,6 @@ export function AuthPage() {
 
   useEffect(() => {
     if (user && mode !== 'reset') {
-      sessionStorage.removeItem(PENDING_INVITE_KEY)
       navigate(redirectTo, { replace: true })
     }
   }, [user, mode, navigate, redirectTo])
@@ -177,6 +176,15 @@ export function AuthPage() {
 
         {/* Auth Card */}
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-7">
+          {!isSupabaseConfigured && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+              <strong className="font-bold">Supabase not connected:</strong> Set{' '}
+              <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_URL</code> and{' '}
+              <code className="rounded bg-amber-100 px-1">VITE_SUPABASE_ANON_KEY</code> in{' '}
+              your environment variables to share data across roommates.
+            </div>
+          )}
+
           {inviteToken && (
             <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-[#15803D]">
               Sign in or create an account to join your roommate&apos;s household.

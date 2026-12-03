@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { Users, CheckCircle2, AlertCircle, ShoppingBasket, ArrowRight } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -7,7 +7,7 @@ import { dataService } from '../services/dataService'
 
 export function JoinInvitePage() {
   const { token } = useParams()
-  const { user, households, refreshSessionAndHouseholds, selectHousehold } = useAuth()
+  const { loading: authLoading, user, households, refreshSessionAndHouseholds, selectHousehold } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
 
@@ -16,6 +16,13 @@ export function JoinInvitePage() {
   const [joining, setJoining] = useState(false)
 
   useEffect(() => {
+    if (token) {
+      sessionStorage.setItem('messmate_pending_invite', token)
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (authLoading || !user) return undefined
     let active = true
     ;(async () => {
       setLoading(true)
@@ -31,18 +38,29 @@ export function JoinInvitePage() {
     return () => {
       active = false
     }
-  }, [token])
+  }, [token, authLoading, user])
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#16A34A] border-t-transparent" />
+          <p className="text-sm font-medium text-[#64748B]">Loading MessMate...</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Always open Login first before checking/joining an invitation
+  if (!user) {
+    return <Navigate to={`/auth?invite=${encodeURIComponent(token || '')}`} replace />
+  }
 
   const alreadyMember = Boolean(
-    user && preview && households.some((h) => h.id === preview.id),
+    preview && households.some((h) => h.id === preview.id),
   )
 
   const handleJoin = async () => {
-    if (!user) {
-      if (token) sessionStorage.setItem('messmate_pending_invite', token)
-      navigate(`/auth?invite=${encodeURIComponent(token)}`)
-      return
-    }
     if (alreadyMember) {
       sessionStorage.removeItem('messmate_pending_invite')
       await selectHousehold(preview.id)
@@ -80,14 +98,18 @@ export function JoinInvitePage() {
               Invalid or Expired Invite
             </h1>
             <p className="text-xs text-[#64748B]">
-              This invitation link is no longer active. Ask your household admin for a fresh link.
+              This invitation link is no longer active. Ask your household admin for a fresh link or enter an invite code.
             </p>
-            <Link
-              to="/"
-              className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#15803D]"
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.removeItem('messmate_pending_invite')
+                navigate(households.length > 0 ? '/' : '/onboarding', { replace: true })
+              }}
+              className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#16A34A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#15803D]"
             >
-              Go to MessMate
-            </Link>
+              {households.length > 0 ? 'Go to Home' : 'Continue to Setup'}
+            </button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -117,9 +139,7 @@ export function JoinInvitePage() {
                   ? 'Joining...'
                   : alreadyMember
                     ? `Open ${preview.name}`
-                    : user
-                      ? `Join ${preview.name}`
-                      : 'Sign In or Register to Join'}
+                    : `Join ${preview.name}`}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>

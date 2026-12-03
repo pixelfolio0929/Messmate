@@ -373,8 +373,8 @@ function createSeedState() {
   ]
 
   return {
-    currentUserId: sinanId,
-    activeHouseholdId: householdId,
+    currentUserId: null,
+    activeHouseholdId: null,
     profiles,
     households,
     householdMembers,
