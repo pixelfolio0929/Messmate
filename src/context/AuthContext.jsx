@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
-import { dataService, isDemoModeActive, setDemoMode } from '../services/dataService'
-import { demoStore } from '../lib/demoStore'
+import { dataService } from '../services/dataService'
 import { useToast } from './ToastContext'
 import {
   getNotificationPermission,
@@ -34,7 +33,6 @@ export function AuthProvider({ children }) {
   const [householdDetails, setHouseholdDetails] = useState(null)
   const [notifications, setNotifications] = useState([])
   const [realtimeTick, setRealtimeTick] = useState(0)
-  const [demoMode, setDemoModeState] = useState(() => isDemoModeActive())
   const [authError, setAuthError] = useState('')
   const [notificationPermission, setNotificationPermission] = useState(() =>
     getNotificationPermission(),
@@ -166,11 +164,11 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setLoading(true)
     syncWithSession(undefined)
-  }, [demoMode, syncWithSession])
+  }, [syncWithSession])
 
   // Subscribe to Supabase Auth state changes safely (deferred to avoid auth lock deadlock)
   useEffect(() => {
-    if (!isSupabaseConfigured || demoMode || !supabase) return undefined
+    if (!isSupabaseConfigured || !supabase) return undefined
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, supaSession) => {
@@ -196,7 +194,7 @@ export function AuthProvider({ children }) {
       }
     })
     return () => subscription.unsubscribe()
-  }, [demoMode, syncWithSession])
+  }, [syncWithSession])
 
   // Subscribe to Realtime changes for the active household
   useEffect(() => {
@@ -241,35 +239,6 @@ export function AuthProvider({ children }) {
     },
     [loadHouseholdData, session?.user?.id],
   )
-
-  const enableDemoMode = useCallback(async () => {
-    setDemoMode(true)
-    setDemoModeState(true)
-    await demoStore.signInDemoDefault()
-    await syncWithSession(undefined)
-  }, [syncWithSession])
-
-  const disableDemoMode = useCallback(() => {
-    setDemoMode(false)
-    setDemoModeState(false)
-  }, [])
-
-  const switchDemoRoommate = useCallback(
-    async (userId) => {
-      if (!isDemoModeActive()) return
-      await demoStore.switchDemoUser(userId)
-      await syncWithSession(undefined)
-      setRealtimeTick((t) => t + 1)
-    },
-    [syncWithSession],
-  )
-
-  const resetDemoData = useCallback(async () => {
-    if (!isDemoModeActive()) return
-    demoStore.resetDemo()
-    await syncWithSession(undefined)
-    setRealtimeTick((t) => t + 1)
-  }, [syncWithSession])
 
   const signOut = useCallback(async () => {
     await dataService.signOut()
@@ -326,16 +295,11 @@ export function AuthProvider({ children }) {
     notificationPermission,
     enablePhoneNotifications,
     realtimeTick,
-    demoMode,
     isSupabaseConfigured,
     refreshSessionAndHouseholds,
     refreshHousehold: () => loadHouseholdData(activeHouseholdId, session?.user?.id),
     refreshNotifications: () => loadNotifications(activeHouseholdId, session?.user?.id),
     selectHousehold,
-    enableDemoMode,
-    disableDemoMode,
-    switchDemoRoommate,
-    resetDemoData,
     signOut,
   }
 

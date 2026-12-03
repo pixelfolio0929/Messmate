@@ -3,7 +3,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ShoppingBasket, Mail, Lock, User, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react'
+import { ShoppingBasket, Mail, Lock, User, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { dataService } from '../services/dataService'
@@ -42,8 +42,6 @@ export function AuthPage() {
     user,
     authError,
     isSupabaseConfigured,
-    demoMode,
-    enableDemoMode,
     refreshSessionAndHouseholds,
   } = useAuth()
   const toast = useToast()
@@ -116,7 +114,7 @@ export function AuthPage() {
           email: values.email,
           password: values.password,
         })
-        if (res?.user && !res?.session && isSupabaseConfigured && !demoMode) {
+        if (res?.user && !res?.session && isSupabaseConfigured) {
           setConfirmationEmail(values.email)
           toast.info('Check your email to confirm your account before logging in.')
           return
@@ -141,20 +139,6 @@ export function AuthPage() {
       } else {
         toast.error(msg)
       }
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleDemoLaunch = async () => {
-    setSubmitting(true)
-    try {
-      await enableDemoMode()
-      toast.success('Entered Villa 14 Kitchen demo household!')
-      sessionStorage.removeItem(PENDING_INVITE_KEY)
-      navigate(inviteToken ? `/join/${inviteToken}` : '/', { replace: true })
-    } catch (err) {
-      toast.error(err.message || 'Could not start demo mode')
     } finally {
       setSubmitting(false)
     }
@@ -375,31 +359,13 @@ export function AuthPage() {
             </form>
           )}
 
-          {/* Connection Status / Offline Demo Fallback (only when Supabase is not configured) */}
-          <div className="mt-6 border-t border-[#E2E8F0] pt-4">
-            {!isSupabaseConfigured ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleDemoLaunch}
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 py-2.5 text-xs font-bold text-[#15803D] transition hover:bg-emerald-100"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Continue with Interactive Demo (Villa 14 Kitchen)</span>
-                </button>
-                <p className="mt-2 text-center text-[11px] text-[#64748B]">
-                  Add <code className="rounded bg-slate-100 px-1">VITE_SUPABASE_URL</code> &amp;{' '}
-                  <code className="rounded bg-slate-100 px-1">VITE_SUPABASE_ANON_KEY</code> in{' '}
-                  <code className="rounded bg-slate-100 px-1">.env</code> to connect live Supabase.
-                </p>
-              </>
-            ) : (
+          {isSupabaseConfigured && (
+            <div className="mt-5 border-t border-[#E2E8F0] pt-4">
               <p className="text-center text-xs font-medium text-[#15803D]">
                 Connected to live Supabase backend
               </p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

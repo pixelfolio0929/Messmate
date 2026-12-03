@@ -47,5 +47,3 @@ All database tables, Row Level Security (RLS) policies, Storage buckets, Realtim
    ```bash
    npm run dev
    ```
-
-> **Interactive Demo Fallback:** When `.env` is not configured, MessMate offers a local demo mode (*Villa 14 Kitchen*) so the UI can be explored offline. Once `.env` is configured, MessMate connects directly to your Supabase project.

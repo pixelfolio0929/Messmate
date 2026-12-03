@@ -15,7 +15,7 @@ const NAV_ITEMS = [
 ]
 
 export function Layout() {
-  const { profile, activeHousehold, demoMode } = useAuth()
+  const { profile, activeHousehold } = useAuth()
   const [householdModalOpen, setHouseholdModalOpen] = useState(false)
   const [profileModalOpen, setProfileModalOpen] = useState(false)
 
@@ -77,11 +77,6 @@ export function Layout() {
 
           {/* Top-right: Notifications & Profile */}
           <div className="flex shrink-0 items-center gap-2">
-            {demoMode && (
-              <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] lg:inline-flex">
-                Demo
-              </span>
-            )}
             <NotificationsMenu />
             <button
               type="button"

@@ -1,30 +1,17 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
-import { demoStore } from '../lib/demoStore'
 import { toMonthKey } from '../lib/format'
-
-const DEMO_MODE_KEY = 'messmate_use_demo_mode'
-
-export function isDemoModeActive() {
-  if (isSupabaseConfigured) {
-    // Live Supabase is configured — never allow stale demo mode to split data
-    localStorage.removeItem(DEMO_MODE_KEY)
-    sessionStorage.removeItem(DEMO_MODE_KEY)
-    return false
-  }
-  return localStorage.getItem(DEMO_MODE_KEY) !== 'false'
-}
-
-export function setDemoMode(enabled) {
-  if (isSupabaseConfigured) {
-    localStorage.removeItem(DEMO_MODE_KEY)
-    sessionStorage.removeItem(DEMO_MODE_KEY)
-    return
-  }
-  localStorage.setItem(DEMO_MODE_KEY, enabled ? 'true' : 'false')
-}
 
 function safeFileName(name = 'file') {
   return name.replace(/[^a-zA-Z0-9._-]/g, '_')
+}
+
+function requireSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error(
+      'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.',
+    )
+  }
+  return supabase
 }
 
 export const dataService = {
@@ -33,6 +20,7 @@ export const dataService = {
   // --------------------------------------------------------------------------
   async hydrateSessionUser(authUser) {
     if (!authUser) return null
+    const sb = requireSupabase()
     const fallbackProfile = {
       id: authUser.id,
       full_name:
@@ -43,7 +31,7 @@ export const dataService = {
       avatar_url: null,
     }
     try {
-      const { data: profile, error: pErr } = await supabase
+      const { data: profile, error: pErr } = await sb
         .from('profiles')
         .select('*')
         .eq('id', authUser.id)
@@ -53,7 +41,7 @@ export const dataService = {
         return { user: authUser, profile }
       }
       if (!pErr && !profile) {
-        const { data: inserted } = await supabase
+        const { data: inserted } = await sb
           .from('profiles')
           .upsert(fallbackProfile, { onConflict: 'id' })
           .select()
@@ -69,9 +57,7 @@ export const dataService = {
   },
 
   async getSession() {
-    if (isDemoModeActive()) {
-      return demoStore.getSession()
-    }
+    if (!isSupabaseConfigured || !supabase) return null
     const { data, error } = await supabase.auth.getSession()
     if (error) throw error
     if (!data.session?.user) return null
@@ -79,19 +65,15 @@ export const dataService = {
   },
 
   async signIn({ email, password }) {
-    if (isDemoModeActive()) {
-      return demoStore.signIn({ email })
-    }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    const sb = requireSupabase()
+    const { data, error } = await sb.auth.signInWithPassword({ email, password })
     if (error) throw error
     return data
   },
 
   async signUp({ fullName, email, password }) {
-    if (isDemoModeActive()) {
-      return demoStore.signUp({ fullName, email })
-    }
-    const { data, error } = await supabase.auth.signUp({
+    const sb = requireSupabase()
+    const { data, error } = await sb.auth.signUp({
       email,
       password,
       options: {
@@ -103,43 +85,35 @@ export const dataService = {
   },
 
   async signOut() {
-    if (isDemoModeActive()) {
-      return demoStore.signOut()
-    }
+    if (!isSupabaseConfigured || !supabase) return
     const { error } = await supabase.auth.signOut()
     if (error) throw error
   },
 
   async resetPassword(email) {
-    if (isDemoModeActive()) {
-      return demoStore.resetPassword(email)
-    }
+    const sb = requireSupabase()
     const redirectTo = `${window.location.origin}/auth?mode=reset`
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo })
     if (error) throw error
   },
 
   async updatePassword(newPassword) {
-    if (isDemoModeActive()) {
-      return true
-    }
-    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    const sb = requireSupabase()
+    const { error } = await sb.auth.updateUser({ password: newPassword })
     if (error) throw error
     return true
   },
 
   async updateProfile({ userId, email, fullName, avatarFile }) {
-    if (isDemoModeActive()) {
-      return demoStore.updateProfile({ fullName, avatarFile })
-    }
+    const sb = requireSupabase()
     let avatarUrl
     if (avatarFile) {
       const path = `${userId}/${Date.now()}-${safeFileName(avatarFile.name)}`
-      const { error: upErr } = await supabase.storage
+      const { error: upErr } = await sb.storage
         .from('avatars')
         .upload(path, avatarFile, { upsert: true })
       if (upErr) throw upErr
-      const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path)
+      const { data: pub } = sb.storage.from('avatars').getPublicUrl(path)
       avatarUrl = pub.publicUrl
     }
     const updates = {
@@ -150,7 +124,7 @@ export const dataService = {
     if (email) updates.email = email
     if (avatarUrl) updates.avatar_url = avatarUrl
 
-    const { data, error } = await supabase
+    const { data, error } = await sb
       .from('profiles')
       .upsert(updates, { onConflict: 'id' })
       .select()
@@ -163,10 +137,8 @@ export const dataService = {
   // HOUSEHOLDS & MEMBERS
   // --------------------------------------------------------------------------
   async getUserHouseholds(userId) {
-    if (isDemoModeActive()) {
-      return demoStore.getUserHouseholds(userId)
-    }
-    const { data, error } = await supabase
+    const sb = requireSupabase()
+    const { data, error } = await sb
       .from('household_members')
       .select('role, is_active, household:households(*)')
       .eq('user_id', userId)
@@ -178,18 +150,16 @@ export const dataService = {
   },
 
   async getHouseholdDetails(householdId) {
-    if (isDemoModeActive()) {
-      return demoStore.getHouseholdDetails(householdId)
-    }
+    const sb = requireSupabase()
     const [hhRes, memRes, invRes] = await Promise.all([
-      supabase.from('households').select('*').eq('id', householdId).single(),
-      supabase
+      sb.from('households').select('*').eq('id', householdId).single(),
+      sb
         .from('household_members')
         .select('id, household_id, user_id, role, is_active, joined_at, profile:profiles(*)')
         .eq('household_id', householdId)
         .eq('is_active', true)
         .order('joined_at', { ascending: true }),
-      supabase
+      sb
         .from('household_invitations')
         .select('*')
         .eq('household_id', householdId)
@@ -207,10 +177,8 @@ export const dataService = {
   },
 
   async createHousehold({ name, currency = 'SAR' }) {
-    if (isDemoModeActive()) {
-      return demoStore.createHousehold({ name, currency })
-    }
-    const { data, error } = await supabase.rpc('create_household', {
+    const sb = requireSupabase()
+    const { data, error } = await sb.rpc('create_household', {
       p_name: name,
       p_currency: currency,
     })
@@ -219,10 +187,8 @@ export const dataService = {
   },
 
   async getInvitePreview(tokenOrCode) {
-    if (isDemoModeActive()) {
-      return demoStore.getInvitePreview(tokenOrCode)
-    }
-    const { data, error } = await supabase.rpc('get_invite_preview', {
+    const sb = requireSupabase()
+    const { data, error } = await sb.rpc('get_invite_preview', {
       p_token_or_code: tokenOrCode,
     })
     if (error) throw error
@@ -230,10 +196,8 @@ export const dataService = {
   },
 
   async joinHouseholdByInvite(tokenOrCode) {
-    if (isDemoModeActive()) {
-      return demoStore.joinHouseholdByInvite(tokenOrCode)
-    }
-    const { data, error } = await supabase.rpc('join_household_by_invite', {
+    const sb = requireSupabase()
+    const { data, error } = await sb.rpc('join_household_by_invite', {
       p_token_or_code: tokenOrCode,
     })
     if (error) throw error
@@ -241,10 +205,8 @@ export const dataService = {
   },
 
   async createInviteLink(householdId, userId) {
-    if (isDemoModeActive()) {
-      return demoStore.createInviteLink(householdId)
-    }
-    const { data, error } = await supabase
+    const sb = requireSupabase()
+    const { data, error } = await sb
       .from('household_invitations')
       .insert({ household_id: householdId, created_by: userId })
       .select()
@@ -254,10 +216,8 @@ export const dataService = {
   },
 
   async revokeInviteLink(invitationId) {
-    if (isDemoModeActive()) {
-      return demoStore.revokeInviteLink(invitationId)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('household_invitations')
       .update({ revoked: true })
       .eq('id', invitationId)
@@ -266,10 +226,8 @@ export const dataService = {
   },
 
   async updateMemberRole(householdId, userId, role) {
-    if (isDemoModeActive()) {
-      return demoStore.updateMemberRole(householdId, userId, role)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('household_members')
       .update({ role })
       .eq('household_id', householdId)
@@ -278,10 +236,8 @@ export const dataService = {
   },
 
   async removeMember(householdId, userId) {
-    if (isDemoModeActive()) {
-      return demoStore.removeMember(householdId, userId)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('household_members')
       .update({ is_active: false })
       .eq('household_id', householdId)
@@ -293,10 +249,8 @@ export const dataService = {
   // PURCHASES & IMAGES
   // --------------------------------------------------------------------------
   async getPurchasesByMonth(householdId, monthKey) {
-    if (isDemoModeActive()) {
-      return demoStore.getPurchasesByMonth(householdId, monthKey)
-    }
-    const { data, error } = await supabase
+    const sb = requireSupabase()
+    const { data, error } = await sb
       .from('purchases')
       .select(
         `
@@ -312,11 +266,10 @@ export const dataService = {
     if (error) throw error
     const rows = data || []
 
-    // Resolve signed URLs for all purchase images in one batch
     const allPaths = rows.flatMap((r) => (r.attachments || []).map((a) => a.file_path))
     if (allPaths.length === 0) return rows
 
-    const { data: signed, error: signErr } = await supabase.storage
+    const { data: signed, error: signErr } = await sb.storage
       .from('purchase-media')
       .createSignedUrls(allPaths, 3600)
 
@@ -346,20 +299,9 @@ export const dataService = {
     receiptFiles,
     clientRequestId,
   }) {
-    if (isDemoModeActive()) {
-      return demoStore.createPurchase({
-        householdId,
-        amount,
-        description,
-        purchaseDate,
-        groceryFiles,
-        receiptFiles,
-        clientRequestId,
-      })
-    }
-
+    const sb = requireSupabase()
     const monthKey = toMonthKey(purchaseDate)
-    const { data: purchase, error: insertErr } = await supabase
+    const { data: purchase, error: insertErr } = await sb
       .from('purchases')
       .insert({
         household_id: householdId,
@@ -387,7 +329,7 @@ export const dataService = {
       for (let i = 0; i < uploadQueue.length; i++) {
         const { file, type } = uploadQueue[i]
         const filePath = `${householdId}/${purchase.id}/${Date.now()}-${i}-${safeFileName(file.name)}`
-        const { error: uploadErr } = await supabase.storage
+        const { error: uploadErr } = await sb.storage
           .from('purchase-media')
           .upload(filePath, file)
         if (uploadErr) throw uploadErr
@@ -405,16 +347,16 @@ export const dataService = {
       }
 
       if (attachmentRows.length > 0) {
-        const { error: attErr } = await supabase
+        const { error: attErr } = await sb
           .from('purchase_images')
           .insert(attachmentRows)
         if (attErr) throw attErr
       }
     } catch (err) {
       if (uploadedPaths.length > 0) {
-        await supabase.storage.from('purchase-media').remove(uploadedPaths)
+        await sb.storage.from('purchase-media').remove(uploadedPaths)
       }
-      await supabase.from('purchases').delete().eq('id', purchase.id)
+      await sb.from('purchases').delete().eq('id', purchase.id)
       throw err
     }
 
@@ -422,15 +364,13 @@ export const dataService = {
   },
 
   async deletePurchase(householdId, purchaseId) {
-    if (isDemoModeActive()) {
-      return demoStore.deletePurchase(householdId, purchaseId)
-    }
-    const { data: atts } = await supabase
+    const sb = requireSupabase()
+    const { data: atts } = await sb
       .from('purchase_images')
       .select('file_path')
       .eq('purchase_id', purchaseId)
 
-    const { error } = await supabase
+    const { error } = await sb
       .from('purchases')
       .delete()
       .eq('id', purchaseId)
@@ -438,7 +378,7 @@ export const dataService = {
     if (error) throw error
 
     if (atts?.length) {
-      await supabase.storage
+      await sb.storage
         .from('purchase-media')
         .remove(atts.map((a) => a.file_path))
     }
@@ -448,10 +388,8 @@ export const dataService = {
   // NOTIFICATIONS
   // --------------------------------------------------------------------------
   async getNotifications(householdId, userId) {
-    if (isDemoModeActive()) {
-      return demoStore.getNotifications(householdId, userId)
-    }
-    const { data, error } = await supabase
+    const sb = requireSupabase()
+    const { data, error } = await sb
       .from('notifications')
       .select('*')
       .eq('household_id', householdId)
@@ -463,10 +401,8 @@ export const dataService = {
   },
 
   async markNotificationRead(notificationId) {
-    if (isDemoModeActive()) {
-      return demoStore.markNotificationRead(notificationId)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('notifications')
       .update({ is_read: true })
       .eq('id', notificationId)
@@ -474,10 +410,8 @@ export const dataService = {
   },
 
   async markAllNotificationsRead(householdId, userId) {
-    if (isDemoModeActive()) {
-      return demoStore.markAllNotificationsRead(householdId, userId)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('notifications')
       .update({ is_read: true })
       .eq('household_id', householdId)
@@ -490,27 +424,25 @@ export const dataService = {
   // MONTH-END SETTLEMENT
   // --------------------------------------------------------------------------
   async getMonthSettlementState(householdId, monthKey) {
-    if (isDemoModeActive()) {
-      return demoStore.getMonthSettlementState(householdId, monthKey)
-    }
+    const sb = requireSupabase()
     const [periodRes, membersRes, eligibleRes, transfersRes] = await Promise.all([
-      supabase
+      sb
         .from('monthly_closings')
         .select('*')
         .eq('household_id', householdId)
         .eq('month_key', monthKey)
         .maybeSingle(),
-      supabase
+      sb
         .from('household_members')
         .select('user_id, role, profile:profiles(id, full_name, avatar_url)')
         .eq('household_id', householdId)
         .eq('is_active', true),
-      supabase
+      sb
         .from('monthly_closing_members')
         .select('*')
         .eq('household_id', householdId)
         .eq('month_key', monthKey),
-      supabase
+      sb
         .from('settlements')
         .select('*')
         .eq('household_id', householdId)
@@ -546,10 +478,8 @@ export const dataService = {
   },
 
   async confirmMonthlyMembers(householdId, monthKey, eligibleUserIds) {
-    if (isDemoModeActive()) {
-      return demoStore.confirmMonthlyMembers(householdId, monthKey, eligibleUserIds)
-    }
-    const { error } = await supabase.rpc('confirm_monthly_members', {
+    const sb = requireSupabase()
+    const { error } = await sb.rpc('confirm_monthly_members', {
       p_household_id: householdId,
       p_month_key: monthKey,
       p_eligible_user_ids: eligibleUserIds,
@@ -558,10 +488,8 @@ export const dataService = {
   },
 
   async finalizeMonth(householdId, monthKey) {
-    if (isDemoModeActive()) {
-      return demoStore.finalizeMonth(householdId, monthKey)
-    }
-    const { data, error } = await supabase.rpc('finalize_month', {
+    const sb = requireSupabase()
+    const { data, error } = await sb.rpc('finalize_month', {
       p_household_id: householdId,
       p_month_key: monthKey,
     })
@@ -570,10 +498,8 @@ export const dataService = {
   },
 
   async reopenMonth(householdId, monthKey) {
-    if (isDemoModeActive()) {
-      return demoStore.reopenMonth(householdId, monthKey)
-    }
-    const { error } = await supabase.rpc('reopen_month', {
+    const sb = requireSupabase()
+    const { error } = await sb.rpc('reopen_month', {
       p_household_id: householdId,
       p_month_key: monthKey,
     })
@@ -581,10 +507,8 @@ export const dataService = {
   },
 
   async toggleTransferSettled(transferId, userId, isSettled) {
-    if (isDemoModeActive()) {
-      return demoStore.toggleTransferSettled(transferId, isSettled)
-    }
-    const { error } = await supabase
+    const sb = requireSupabase()
+    const { error } = await sb
       .from('settlements')
       .update({
         is_settled: isSettled,
@@ -599,13 +523,7 @@ export const dataService = {
   // REALTIME SUBSCRIPTIONS
   // --------------------------------------------------------------------------
   subscribeHouseholdRealtime({ householdId, userId, onPurchasesChange, onNotificationsChange, onSettlementChange }) {
-    if (isDemoModeActive()) {
-      return demoStore.subscribe(() => {
-        onPurchasesChange?.()
-        onNotificationsChange?.()
-        onSettlementChange?.()
-      })
-    }
+    if (!isSupabaseConfigured || !supabase) return () => {}
 
     const channel = supabase
       .channel(`messmate-household-${householdId}`)

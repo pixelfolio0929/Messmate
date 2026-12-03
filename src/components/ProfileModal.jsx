@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Camera, LogOut, RotateCcw, Users } from 'lucide-react'
+import { X, Camera, LogOut, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { dataService } from '../services/dataService'
@@ -10,11 +10,7 @@ export function ProfileModal({ isOpen, onClose, onOpenHousehold }) {
     user,
     profile,
     myRole,
-    demoMode,
-    members,
     refreshSessionAndHouseholds,
-    switchDemoRoommate,
-    resetDemoData,
     signOut,
   } = useAuth()
   const toast = useToast()
@@ -146,48 +142,6 @@ export function ProfileModal({ isOpen, onClose, onOpenHousehold }) {
             </button>
           </div>
         </form>
-
-        {demoMode && members.length > 0 && (
-          <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-wide text-[#64748B]">
-                Demo Mode Switch Roommate
-              </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  await resetDemoData()
-                  toast.info('Demo household reset to December sample data.')
-                  onClose()
-                }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B] hover:text-[#111827]"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Reset demo
-              </button>
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {members.map((m) => (
-                <button
-                  key={m.user_id}
-                  type="button"
-                  onClick={async () => {
-                    await switchDemoRoommate(m.user_id)
-                    toast.success(`Switched to ${m.profile?.full_name} (${m.role})`)
-                    onClose()
-                  }}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                    m.user_id === user.id
-                      ? 'border-[#16A34A] bg-emerald-50 text-[#15803D]'
-                      : 'border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#111827]'
-                  }`}
-                >
-                  {m.profile?.full_name} ({m.role})
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="border-t border-[#E2E8F0] px-5 py-3">
           <button
