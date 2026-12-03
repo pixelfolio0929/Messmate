@@ -1,0 +1,17 @@
+{
+  "name": "MessMate — Shared Grocery Tracker",
+  "short_name": "MessMate",
+  "description": "Shared kitchen grocery expenses and automatic month-end splitting for roommates.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#16A34A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
