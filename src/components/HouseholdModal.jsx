@@ -3,6 +3,7 @@ import { X, Copy, Check, Link2, Shield, UserMinus, Plus, RefreshCw, Users } from
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { dataService } from '../services/dataService'
+import { extractInviteToken } from '../lib/format'
 import { Avatar } from './Avatar'
 
 export function HouseholdModal({ isOpen, onClose }) {
@@ -13,6 +14,7 @@ export function HouseholdModal({ isOpen, onClose }) {
     members,
     invitations,
     isAdmin,
+    demoMode,
     selectHousehold,
     refreshHousehold,
     refreshSessionAndHouseholds,
@@ -109,8 +111,7 @@ export function HouseholdModal({ isOpen, onClose }) {
     if (!joinCode.trim()) return
     setBusyAction(true)
     try {
-      const raw = joinCode.trim()
-      const token = raw.includes('/join/') ? raw.split('/join/').pop().trim() : raw
+      const token = extractInviteToken(joinCode)
       const hh = await dataService.joinHouseholdByInvite(token)
       await refreshSessionAndHouseholds()
       await selectHousehold(hh.id)
@@ -203,6 +204,11 @@ export function HouseholdModal({ isOpen, onClose }) {
             <p className="mt-1 text-xs text-[#64748B]">
               Share this link or code with your roommates so they can join {activeHousehold.name}.
             </p>
+            {demoMode && (
+              <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                Offline Demo Mode: Data is stored only in this browser. Add Supabase environment variables to invite roommates on other devices.
+              </p>
+            )}
 
             <div className="mt-3 space-y-2">
               <div className="flex items-center gap-2">

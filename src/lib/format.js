@@ -114,3 +114,13 @@ export function getInitials(name = '') {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
+
+export function extractInviteToken(input = '') {
+  const trimmed = String(input).trim()
+  if (!trimmed) return ''
+  if (trimmed.includes('/join/')) {
+    const afterJoin = trimmed.split('/join/').pop() || ''
+    return afterJoin.split(/[?#]/)[0].replace(/\/+$/, '').trim()
+  }
+  return trimmed
+}

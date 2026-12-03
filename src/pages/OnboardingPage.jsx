@@ -4,6 +4,7 @@ import { Home, Link2, ArrowRight, LogOut, ShoppingBasket } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { dataService } from '../services/dataService'
+import { extractInviteToken } from '../lib/format'
 
 export function OnboardingPage() {
   const { profile, activeHousehold, authError, signOut, refreshSessionAndHouseholds, selectHousehold } = useAuth()
@@ -51,8 +52,7 @@ export function OnboardingPage() {
     }
     setSubmitting(true)
     try {
-      const raw = inviteInput.trim()
-      const token = raw.includes('/join/') ? raw.split('/join/').pop().trim() : raw
+      const token = extractInviteToken(inviteInput)
       const hh = await dataService.joinHouseholdByInvite(token)
       sessionStorage.removeItem('messmate_pending_invite')
       await refreshSessionAndHouseholds()
